@@ -57,3 +57,9 @@ Keep the approved 1.1.8 icon geometry and optical spacing. Measured live status-
 The icon body now fills from the left in proportion to the charge, as on iPhone. The empty part and the terminal draw at 50% strength, which keeps the cut-out digits readable; the terminal is solid only at 100%. Unknown charge draws no fill. Digits stay one color across the fill edge: a two-tone version was harder to read near 50%. The approved 1.1.8 body size, digits, and spacing are unchanged.
 
 The menu updates while open, but only when something visible changed, because a rebuild drops the highlight. Restore failures are readable text with a warning symbol, not a dimmed item. Low Power Mode appears only when on; its old item opened the same page as Battery Settings. On battery, the menu no longer repeats the power source. Information text aligns with the menu’s separators at 14 points. Charge to Full Now and Restore get icons on macOS 26, where the system adds them to Settings and Quit.
+
+### Color, health, and login (1.3.0)
+
+As on iPhone, the fill is yellow in Low Power Mode, green while charging, and red at 20% or less, in that order. Colored states draw black digits, which read on every tint in light and dark menu bars; other states stay a monochrome template. The menu states the same information in words, so color is never the only signal.
+
+Maximum capacity and cycle count come from `system_profiler`, read at launch and when the menu opens. Raw IOKit capacity gave 90% on a Mac where System Settings shows 93%. Launch at Login uses `SMAppService` with the standard menu checkmark, so there is no helper or settings window.

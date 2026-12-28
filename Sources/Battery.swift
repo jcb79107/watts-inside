@@ -8,6 +8,7 @@ struct Battery {
     let charged: Bool
     let finishing: Bool
     let minutesToFull: Int?
+    let minutesToEmpty: Int?
     let health: String?
 
     init?(description: [String: Any]) {
@@ -22,6 +23,7 @@ struct Battery {
         charged = description[kIOPSIsChargedKey] as? Bool ?? false
         finishing = description[kIOPSIsFinishingChargeKey] as? Bool ?? false
         minutesToFull = description[kIOPSTimeToFullChargeKey] as? Int
+        minutesToEmpty = description[kIOPSTimeToEmptyKey] as? Int
         health = description[kIOPSBatteryHealthKey] as? String
         charging = description[kIOPSIsChargingKey] as? Bool ?? false
         pluggedIn = powerSource == kIOPSACPowerValue
@@ -63,12 +65,14 @@ struct Battery {
             lines.append(status)
         }
         if pluggedIn, slowCharger { lines.append("Slow Charger") }
-        if charging, !finishing, let minutes = minutesToFull, minutes > 0 {
+        // Zero or negative means macOS has no estimate.
+        let minutes = charging ? (finishing ? nil : minutesToFull) : (pluggedIn ? nil : minutesToEmpty)
+        if let minutes, minutes > 0 {
             let formatter = DateComponentsFormatter()
             formatter.allowedUnits = [.hour, .minute]
             formatter.unitsStyle = .short
             if let time = formatter.string(from: TimeInterval(minutes) * 60) {
-                lines.append("About \(time) Until Full")
+                lines.append("About \(time) " + (charging ? "Until Full" : "Remaining"))
             }
         }
 
@@ -85,8 +89,40 @@ struct Battery {
 
 }
 
+// Same colors as iPhone; nil keeps the menu bar's own monochrome color.
+func batteryTint(percent: Int?, charging: Bool, lowPower: Bool) -> NSColor? {
+    guard let percent else { return nil }
+    if lowPower { return .systemYellow }
+    if charging { return .systemGreen }
+    return percent <= 20 ? .systemRed : nil
+}
+
+/// Reads the capacity and cycle count that System Settings shows; IOKit only offers raw values that disagree with it.
+func capacityLine(report: Data) -> String? {
+    guard let root = try? JSONSerialization.jsonObject(with: report) as? [String: Any],
+          let sections = root["SPPowerDataType"] as? [[String: Any]],
+          let health = sections.lazy.compactMap({ $0["sppower_battery_health_info"] as? [String: Any] }).first,
+          let capacity = health["sppower_battery_health_maximum_capacity"] as? String,
+          let cycles = health["sppower_battery_cycle_count"] as? Int else { return nil }
+    return "Maximum Capacity: \(capacity) · \(cycles) Cycles"
+}
+
+func readCapacityLine() async -> String? {
+    let process = Process()
+    process.executableURL = URL(fileURLWithPath: "/usr/sbin/system_profiler")
+    process.arguments = ["SPPowerDataType", "-json"]
+    process.standardError = FileHandle.nullDevice
+    let pipe = Pipe()
+    process.standardOutput = pipe
+    guard (try? process.run()) != nil else { return nil }
+    let report = pipe.fileHandleForReading.readDataToEndOfFile()
+    process.waitUntilExit()
+    return capacityLine(report: report)
+}
+
 @MainActor
-func batteryIcon(percent: Int?, charging: Bool) -> NSImage {
+func batteryIcon(percent: Int?, charging: Bool, lowPower: Bool = false) -> NSImage {
+    let tint = batteryTint(percent: percent, charging: charging, lowPower: lowPower)
     let text = percent.map(String.init) ?? "?"
     let base = NSFont.systemFont(ofSize: 10, weight: .bold)
     let font = base.fontDescriptor.withDesign(.rounded).flatMap { NSFont(descriptor: $0, size: 10) } ?? base
@@ -99,23 +135,25 @@ func batteryIcon(percent: Int?, charging: Bool) -> NSImage {
         opticalOffset.concat()
         let level = CGFloat(percent ?? 0) / 100
         // Half strength keeps the digits readable where the battery is empty.
-        let empty = NSColor.black.withAlphaComponent(0.5)
+        let solid = tint == nil ? NSColor.black : NSColor.labelColor
+        let empty = solid.withAlphaComponent(0.5)
         let body = NSBezierPath(roundedRect: NSRect(x: 0, y: 3.5, width: bodyWidth, height: 11), xRadius: 3, yRadius: 3)
         empty.setFill()
         body.fill()
         NSGraphicsContext.saveGraphicsState()
         NSRect(x: 0, y: 3.5, width: bodyWidth * level, height: 11).clip()
-        NSColor.black.setFill()
+        (tint ?? solid).setFill()
         body.fill()
         NSGraphicsContext.restoreGraphicsState()
         let terminal = NSBezierPath()
         terminal.move(to: NSPoint(x: bodyWidth + 1, y: 6.5))
         terminal.line(to: NSPoint(x: bodyWidth + 1, y: 11.5))
         terminal.curve(to: NSPoint(x: bodyWidth + 1, y: 6.5), controlPoint1: NSPoint(x: bodyWidth + 3.5, y: 11.5), controlPoint2: NSPoint(x: bodyWidth + 3.5, y: 6.5))
-        (level == 1 ? NSColor.black : empty).setFill()
+        (level == 1 ? tint ?? solid : empty).setFill()
         terminal.fill()
         NSColor.black.setFill()
-        NSGraphicsContext.current?.compositingOperation = .destinationOut
+        // Black digits stay readable on every tint in light and dark menu bars; cut-outs would not.
+        if tint == nil { NSGraphicsContext.current?.compositingOperation = .destinationOut }
         let textX = charging ? 3 : (bodyWidth - textSize.width) / 2
         (text as NSString).draw(at: NSPoint(x: textX, y: (18 - textSize.height) / 2), withAttributes: attributes)
         if charging {
@@ -132,7 +170,7 @@ func batteryIcon(percent: Int?, charging: Bool) -> NSImage {
         }
         return true
     }
-    image.isTemplate = true
+    image.isTemplate = tint == nil
     return image
 }
 

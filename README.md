@@ -12,15 +12,15 @@ Built with Swift, AppKit, and IOKit. No dependencies, analytics, network request
 
 ## Small icon. Familiar menu.
 
-Click for your battery level, power source, charging status, and Battery Settings. The number stays inside the icon, the battery fill drops with your charge, and a bolt appears while charging. Native template rendering follows your menu-bar appearance.
+Click for your battery level, power source, charging status, and Battery Settings. The number stays inside the icon, the battery fill drops with your charge, and a bolt appears while charging. It turns green while charging, yellow in Low Power Mode, and red at 20% or less. Otherwise it follows your menu-bar appearance.
 
-<img src="docs/images/battery-menu.png" width="232" alt="Watt’s Inside native menu showing Battery 64%, Power Adapter, Charging, Slow Charger, time until full, Battery Settings, and Quit.">
+<img src="docs/images/battery-menu.png" width="260" alt="Watt’s Inside native menu showing Battery 64%, Power Adapter, Charging, time until full, maximum capacity and cycle count, Battery Settings, Launch at Login, and Quit.">
 
 - **Charging status:** charging, finishing, full, low battery, or not charging.
 - **Charge holds and limits:** see when macOS pauses charging or reaches your configured limit.
 - **Slow Charger:** uses the same system signal as Apple’s menu, without guessing from wattage.
-- **Charge to Full Now:** temporarily override an eligible hold or limit, then restore your saved limit.
-- **Useful details:** time until full and battery-health notices when macOS provides them.
+- **Charge to Full Now:** temporarily override an eligible hold or limit, then restore your saved limit. If you pick a new limit in System Settings meanwhile, the app keeps it ([one exception](docs/charge-to-full.md)).
+- **Useful details:** time until full or empty, maximum capacity, cycle count, and battery-health notices when macOS provides them.
 - **Low Power Mode:** shown when it’s on. Change it in Battery Settings.
 
 Choose Quit from the menu, or right-click or Control-click the icon. Command-drag to reposition the icon. Unknown battery data displays `?` instead of an invented percentage.
@@ -41,7 +41,7 @@ Download the ZIP above, unzip it, and move **Watt’s Inside.app** to Applicatio
 
 The app is not yet Developer ID signed or notarized. If macOS blocks it, try opening it once, then go to **System Settings → Privacy & Security → Open Anyway** and confirm. Only approve a download you trust from this repository. Do not disable Gatekeeper globally.
 
-Hide Apple’s battery icon in **System Settings → Menu Bar** (Control Center on older macOS). For automatic startup, add Watt’s Inside in **System Settings → General → Login Items**.
+Hide Apple’s battery icon in **System Settings → Menu Bar** (Control Center on older macOS). For automatic startup, choose **Launch at Login** from the menu after moving the app to Applications.
 
 ### Build from source
 

@@ -6,7 +6,7 @@ Your battery percentage. Inside the battery.
 
 A small Mac utility with one clear purpose. The name is friendly; the presentation stays quiet. Write **Watt’s Inside** with the apostrophe and capital I. Use `watts-inside` for repository and file names.
 
-The app mark is a graphite battery with white “85” numerals on a pale silver macOS tile. The number explains the product at a glance; it is a fixed brand illustration, not a live charge reading. The actual menu-bar icon remains a monochrome template with the real percentage.
+The app mark is a graphite battery with white “85” numerals on a pale silver macOS tile. The number explains the product at a glance; it is a fixed brand illustration, not a live charge reading. The actual menu-bar icon shows the real percentage and fill. It is monochrome except for the system green, yellow, and red states.
 
 ## Color and type
 
@@ -27,8 +27,8 @@ Use the system sans serif for interfaces and supporting copy. Use rounded bold n
 
 Keep the icon front-facing, preserve its proportions, and do not add a second tile behind it. The approved menu-bar rendering and optical spacing are separate from the app icon and should not be changed to match the marketing artwork.
 
-The identity does not use Apple logos or imply Apple authorship. The artwork was created with image generation for this project.
+The identity does not use Apple logos or imply Apple authorship. `scripts/brand.swift` draws the icon and banner with system fonts.
 
 ## Rebuilding
 
-Run `./scripts/build-icons.sh` with full Xcode installed to regenerate ICNS and Assets.car from the master PNG, then `./build.sh`. Normal app builds use the committed compiled assets and still require only Command Line Tools. The catalog has no runtime dependency.
+Run `swift scripts/brand.swift` to redraw the master PNG and banner. Run `./scripts/build-icons.sh` with full Xcode installed to regenerate ICNS and Assets.car from the master PNG, then `./build.sh`. Normal app builds use the committed compiled assets and still require only Command Line Tools. The catalog has no runtime dependency.

@@ -165,7 +165,9 @@ final class SmartCharge {
     func restoreIfFinished(battery: Battery?) throws {
         guard let target = savedLimit else { return }
         guard let current = state() else { throw Failure.unavailable }
-        if !current.overrideActive && current.chargeLimit == target {
+        // macOS resets to 80% when an override ends. Any other limit was chosen in System Settings, so keep it.
+        // shortcut: choosing 80% mid-override looks identical and is replaced by the saved limit; fix if macOS exposes who set it.
+        if !current.overrideActive && (current.chargeLimit == target || current.chargeLimit != 80) {
             forgetOverride()
         } else if restorationPending {
             try restoreLimit()
