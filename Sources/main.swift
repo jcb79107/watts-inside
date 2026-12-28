@@ -74,8 +74,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         let heading = NSMenuItem()
         heading.view = info
-        // The view hides this title on screen; VoiceOver needs it to name the item.
-        heading.title = lines.joined(separator: ", ")
+        // Not a title: AppKit sizes the menu to fit titles even when a view replaces them.
+        heading.setAccessibilityLabel(lines.joined(separator: ", "))
         menu.addItem(heading)
         menu.addItem(.separator())
         if let saved = SmartCharge.shared.savedLimit {
