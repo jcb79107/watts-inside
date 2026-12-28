@@ -6,11 +6,12 @@ Your battery percentage. Inside the battery.
 
 A small Mac utility with one clear purpose. The name is friendly; the presentation stays quiet. Write **Watt’s Inside** with the apostrophe and capital I. Use `watts-inside` for repository and file names.
 
-The app mark is a graphite battery with white “85” numerals on a pale silver macOS tile. The number explains the product at a glance; it is a fixed brand illustration, not a live charge reading. The actual menu-bar icon shows the real percentage and fill. It is monochrome except for the system green, yellow, and red states.
+The app mark is a graphite battery filled to 85%, with white “85” numerals, on a pale silver macOS tile. The empty part and terminal are light gray. The number explains the product at a glance; it is a fixed brand illustration, not a live charge reading. The actual menu-bar icon shows the real percentage and fill. It is monochrome except for the system green, yellow, and red states.
 
 ## Color and type
 
 - Graphite: `#303238`, the battery mark, with subtle charcoal shading.
+- Empty: `#B4B4B9`, for the uncharged part of the mark.
 - Porcelain: `#F5F5F7`, for light backgrounds.
 - Ink: `#1D1D1F`, for type.
 - White: `#FFFFFF`, for the number inside the graphite mark.

@@ -18,10 +18,17 @@ func drawIcon() {
     NSGradient(starting: gray(0xE3E3E6), ending: gray(0xF7F7F9))!.draw(in: NSRect(x: 0, y: 0, width: 1024, height: 1024), angle: 90)
     let graphite = NSGradient(starting: gray(0x232427), ending: gray(0x4A4B50))!
     let body = NSRect(x: 164, y: 331, width: 630, height: 363)
-    graphite.draw(in: NSBezierPath(roundedRect: body, xRadius: 76, yRadius: 76), angle: 90)
-    graphite.draw(in: NSBezierPath(roundedRect: NSRect(x: 802, y: 424, width: 58, height: 176), xRadius: 29, yRadius: 29), angle: 90)
-    let descriptor = NSFont.systemFont(ofSize: 350, weight: .bold).fontDescriptor.withDesign(.rounded)!
-    let digits = NSAttributedString(string: "85", attributes: [.font: NSFont(descriptor: descriptor, size: 350)!, .foregroundColor: NSColor.white])
+    let shape = NSBezierPath(roundedRect: body, xRadius: 76, yRadius: 76)
+    // Like the menu-bar icon: solid up to 85%, dimmed for the rest and the terminal.
+    gray(0xB4B4B9).setFill()
+    shape.fill()
+    NSBezierPath(roundedRect: NSRect(x: 802, y: 424, width: 58, height: 176), xRadius: 29, yRadius: 29).fill()
+    NSGraphicsContext.saveGraphicsState()
+    NSRect(x: body.minX, y: body.minY, width: body.width * 0.85, height: body.height).clip()
+    graphite.draw(in: shape, angle: 90)
+    NSGraphicsContext.restoreGraphicsState()
+    let descriptor = NSFont.systemFont(ofSize: 310, weight: .bold).fontDescriptor.withDesign(.rounded)!
+    let digits = NSAttributedString(string: "85", attributes: [.font: NSFont(descriptor: descriptor, size: 310)!, .foregroundColor: NSColor.white])
     // Center on the drawn digits, not the line box.
     let ink = digits.boundingRect(with: .zero, options: .usesDeviceMetrics)
     digits.draw(with: NSRect(x: body.midX - ink.midX, y: body.midY - ink.midY, width: 0, height: 0), options: .usesDeviceMetrics)
