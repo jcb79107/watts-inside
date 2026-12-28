@@ -62,7 +62,7 @@ Ready to share as an open-source utility with the stated installation limits. It
 
 Not repeated: physical charging/recovery cycles, long idle run, Intel/older macOS, or tinted appearance modes. No additional dependencies or features added.
 
-## Follow-up audit — December 27, 2026 (unreleased)
+## Follow-up audit — 1.2.2, December 27, 2026
 
 Reviewed all production sources, tests, scripts, and docs, plus the published 1.2.1 archive contents.
 
@@ -75,7 +75,7 @@ Reviewed all production sources, tests, scripts, and docs, plus the published 1.
 - Each test run left another empty preferences file in `~/Library/Preferences`. Tests now reuse one name.
 - `notarize.sh` produced a filename that did not match the README download link.
 - Quit was available only by right-click or Control-click, with no keyboard or VoiceOver route. It is now also the last item in the main menu.
-- Added a GitHub Actions workflow for tests and the build. It has not run yet.
+- Added a GitHub Actions workflow for tests and the build. Its first run passed.
 
 The quit, alert, and menu-label fixes were checked in a scratch build with a separate bundle identifier and the private charging client disabled. No real charging policy was changed.
 
