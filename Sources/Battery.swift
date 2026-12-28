@@ -58,7 +58,8 @@ struct Battery {
             }
         } else if pluggedIn, !charging, let smart, smart.optimizedChargingEngaged {
             lines.append("Charging On Hold")
-        } else {
+        } else if pluggedIn || percent <= 20 {
+            // On battery, "On Battery" would repeat the power source line.
             lines.append(status)
         }
         if pluggedIn, slowCharger { lines.append("Slow Charger") }
@@ -96,13 +97,24 @@ func batteryIcon(percent: Int?, charging: Bool) -> NSImage {
         let opticalOffset = NSAffineTransform()
         opticalOffset.translateX(by: 2, yBy: 0)
         opticalOffset.concat()
+        let level = CGFloat(percent ?? 0) / 100
+        // Half strength keeps the digits readable where the battery is empty.
+        let empty = NSColor.black.withAlphaComponent(0.5)
+        let body = NSBezierPath(roundedRect: NSRect(x: 0, y: 3.5, width: bodyWidth, height: 11), xRadius: 3, yRadius: 3)
+        empty.setFill()
+        body.fill()
+        NSGraphicsContext.saveGraphicsState()
+        NSRect(x: 0, y: 3.5, width: bodyWidth * level, height: 11).clip()
         NSColor.black.setFill()
-        NSBezierPath(roundedRect: NSRect(x: 0, y: 3.5, width: bodyWidth, height: 11), xRadius: 3, yRadius: 3).fill()
+        body.fill()
+        NSGraphicsContext.restoreGraphicsState()
         let terminal = NSBezierPath()
         terminal.move(to: NSPoint(x: bodyWidth + 1, y: 6.5))
         terminal.line(to: NSPoint(x: bodyWidth + 1, y: 11.5))
         terminal.curve(to: NSPoint(x: bodyWidth + 1, y: 6.5), controlPoint1: NSPoint(x: bodyWidth + 3.5, y: 11.5), controlPoint2: NSPoint(x: bodyWidth + 3.5, y: 6.5))
+        (level == 1 ? NSColor.black : empty).setFill()
         terminal.fill()
+        NSColor.black.setFill()
         NSGraphicsContext.current?.compositingOperation = .destinationOut
         let textX = charging ? 3 : (bodyWidth - textSize.width) / 2
         (text as NSString).draw(at: NSPoint(x: textX, y: (18 - textSize.height) / 2), withAttributes: attributes)

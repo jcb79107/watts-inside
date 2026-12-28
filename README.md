@@ -12,16 +12,16 @@ Built with Swift, AppKit, and IOKit. No dependencies, analytics, network request
 
 ## Small icon. Familiar menu.
 
-Click for your battery level, power source, charging status, and Battery Settings. The number stays inside the icon; a bolt appears while charging. Native template rendering follows your menu-bar appearance.
+Click for your battery level, power source, charging status, and Battery Settings. The number stays inside the icon, the battery fill drops with your charge, and a bolt appears while charging. Native template rendering follows your menu-bar appearance.
 
-<img src="docs/images/battery-menu.png" width="232" alt="Watt’s Inside native menu showing Battery 99%, Power Adapter, Finishing Charge, Slow Charger, Low Power Mode, and Battery Settings.">
+<img src="docs/images/battery-menu.png" width="232" alt="Watt’s Inside native menu showing Battery 64%, Power Adapter, Charging, Slow Charger, time until full, Battery Settings, and Quit.">
 
 - **Charging status:** charging, finishing, full, low battery, or not charging.
 - **Charge holds and limits:** see when macOS pauses charging or reaches your configured limit.
 - **Slow Charger:** uses the same system signal as Apple’s menu, without guessing from wattage.
 - **Charge to Full Now:** temporarily override an eligible hold or limit, then restore your saved limit.
 - **Useful details:** time until full and battery-health notices when macOS provides them.
-- **Low Power Mode:** see its status and open Battery Settings to change it.
+- **Low Power Mode:** shown when it’s on. Change it in Battery Settings.
 
 Choose Quit from the menu, or right-click or Control-click the icon. Command-drag to reposition the icon. Unknown battery data displays `?` instead of an invented percentage.
 
