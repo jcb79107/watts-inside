@@ -21,7 +21,7 @@ Run from a clean checkout on the intended build architecture:
 ./scripts/notarize.sh "Developer ID Application: Your Name (TEAMID)" WattsInside-Notary
 ```
 
-The script validates the keychain profile, builds the app, signs with hardened runtime and a secure timestamp, uploads a ZIP to Apple, requires an Accepted result, staples and validates the ticket, runs Gatekeeper assessment, and only then creates `build/notarization/Watts-Inside-notarized.zip`. No sandbox or permissive entitlements are added. It does not install or publish automatically.
+The script validates the keychain profile, builds the app, signs with hardened runtime and a secure timestamp, uploads a ZIP to Apple, requires an Accepted result, staples and validates the ticket, runs Gatekeeper assessment, and only then creates `build/notarization/Watts-Inside.zip`, the name the README download link expects. No sandbox or permissive entitlements are added. It does not install or publish automatically.
 
 If Apple rejects a submission, inspect `build/notarization/result.json`, then retrieve its log:
 

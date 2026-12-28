@@ -23,7 +23,7 @@ Click for your battery level, power source, charging status, and Battery Setting
 - **Useful details:** time until full and battery-health notices when macOS provides them.
 - **Low Power Mode:** see its status and open Battery Settings to change it.
 
-Right-click or Control-click to quit. Command-drag to reposition the icon. Unknown battery data displays `?` instead of an invented percentage.
+Choose Quit from the menu, or right-click or Control-click the icon. Command-drag to reposition the icon. Unknown battery data displays `?` instead of an invented percentage.
 
 The menu is built with AppKit. Apple’s significant-energy app list is not included.
 

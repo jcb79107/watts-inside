@@ -61,3 +61,24 @@ The full regression suite passed. A fresh source tree exported from Git built an
 Ready to share as an open-source utility with the stated installation limits. It is not a notarized, friction-free consumer download: Gatekeeper may block the ad-hoc-signed binary, and private charging interfaces can change. No charging policy was changed during this pass.
 
 Not repeated: physical charging/recovery cycles, long idle run, Intel/older macOS, or tinted appearance modes. No additional dependencies or features added.
+
+## Follow-up audit — December 27, 2026 (unreleased)
+
+Reviewed all production sources, tests, scripts, and docs, plus the published 1.2.1 archive contents.
+
+**Fixed:**
+
+- A failed charge-limit restoration canceled every quit request, including logout. Quitting now offers Quit Anyway or Cancel and keeps the saved limit for the next launch.
+- Alerts opened from the menu did not bring the app forward. They now do.
+- The menu’s information block had no accessibility name. It now exposes its text as the item title.
+- `build.sh` kept leftover files from earlier builds in the signed app. It now starts clean.
+- Each test run left another empty preferences file in `~/Library/Preferences`. Tests now reuse one name.
+- `notarize.sh` produced a filename that did not match the README download link.
+- Quit was available only by right-click or Control-click, with no keyboard or VoiceOver route. It is now also the last item in the main menu.
+- Added a GitHub Actions workflow for tests and the build. It has not run yet.
+
+The quit, alert, and menu-label fixes were checked in a scratch build with a separate bundle identifier and the private charging client disabled. No real charging policy was changed.
+
+**Open:** if someone changes the charge limit in System Settings during an override, the app later puts the older saved limit back.
+
+Not repeated: physical charging cycles, real VoiceOver use, sleep/wake, login/logout, Intel, or older macOS.

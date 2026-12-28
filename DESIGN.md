@@ -1,6 +1,6 @@
 # A battery icon, with a familiar native menu
 
-The primary interaction is a native NSMenu anchored to our status item. Right-click or Control-click exposes Quit. No onboarding, preferences window, Accessibility prompt, charts, or helper process.
+The primary interaction is a native NSMenu anchored to our status item. Quit is the last item in the menu, so keyboard and VoiceOver users can reach it; right-click or Control-click also exposes it. No onboarding, preferences window, Accessibility prompt, charts, or helper process.
 
 ## What people need
 

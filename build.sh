@@ -2,6 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 app="build/Watt’s Inside.app"
+rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp LICENSE THIRD_PARTY_NOTICES.md "$app/Contents/Resources/"
 cp Assets/AppIcon.icns "$app/Contents/Resources/AppIconGraphite.icns"
