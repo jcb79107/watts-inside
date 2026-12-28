@@ -101,8 +101,10 @@ final class FakeChargeClient: NSObject, SmartChargeClientProtocol {
         return !failSet
     }
 }
-let suiteName = "io.github.jcb79107.watts-inside.tests.\(UUID().uuidString)"
+// Fixed name: macOS keeps an empty preferences file per suite even after the domain is removed.
+let suiteName = "io.github.jcb79107.watts-inside.tests"
 let defaults = UserDefaults(suiteName: suiteName)!
+defaults.removePersistentDomain(forName: suiteName)
 defer { defaults.removePersistentDomain(forName: suiteName) }
 let fake = FakeChargeClient()
 let service = SmartCharge(client: fake, defaults: defaults)

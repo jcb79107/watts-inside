@@ -25,5 +25,5 @@ xcrun stapler staple "$app"
 xcrun stapler validate "$app"
 codesign --verify --strict "$app"
 spctl --assess --type execute --verbose=2 "$app"
-ditto -c -k --sequesterRsrc --keepParent "$app" build/notarization/Watts-Inside-notarized.zip
-echo 'Verified release: build/notarization/Watts-Inside-notarized.zip'
+ditto -c -k --sequesterRsrc --keepParent "$app" build/notarization/Watts-Inside.zip
+echo 'Verified release: build/notarization/Watts-Inside.zip'

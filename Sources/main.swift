@@ -36,7 +36,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let selectedMenu: NSMenu
         if rightClick {
             selectedMenu = NSMenu()
-            selectedMenu.addItem(withTitle: "Quit Watt’s Inside", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+            addQuitItem(to: selectedMenu)
         } else {
             selectedMenu = menu
         }
@@ -44,6 +44,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         item?.menu = selectedMenu
         button.performClick(nil)
         item?.menu = nil
+    }
+
+    private func addQuitItem(to menu: NSMenu) {
+        menu.addItem(withTitle: "Quit Watt’s Inside", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
@@ -70,6 +74,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         let heading = NSMenuItem()
         heading.view = info
+        // Not a title: AppKit sizes the menu to fit titles even when a view replaces them.
+        heading.setAccessibilityLabel(lines.joined(separator: ", "))
         menu.addItem(heading)
         menu.addItem(.separator())
         if let saved = SmartCharge.shared.savedLimit {
@@ -87,6 +93,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         energy.toolTip = "Change energy mode in Battery Settings."
         let settings = menu.addItem(withTitle: "Battery Settings…", action: #selector(openSettings), keyEquivalent: "")
         settings.target = self
+        menu.addItem(.separator())
+        addQuitItem(to: menu)
     }
 
     @objc func refresh() {
@@ -104,7 +112,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         item?.button?.window?.title = "Watt’s Inside"
         item?.button?.toolTip = summary
         item?.button?.setAccessibilityLabel("Battery: \(summary)")
-        item?.button?.setAccessibilityHelp("Open battery menu. Right-click to quit Watt’s Inside.")
+        item?.button?.setAccessibilityHelp("Open battery menu.")
     }
 
     @objc private func chargeToFull() {
@@ -113,12 +121,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             try SmartCharge.shared.chargeToFullNow()
             refresh()
         } catch {
-            let alert = NSAlert()
-            alert.messageText = "Couldn’t Start Charging"
-            alert.informativeText = error.localizedDescription
-            alert.addButton(withTitle: "OK")
-            alert.addButton(withTitle: "Battery Settings…")
-            if alert.runModal() == .alertSecondButtonReturn { openSettings() }
+            if showAlert("Couldn’t Start Charging", error.localizedDescription, buttons: ["OK", "Battery Settings…"]) == .alertSecondButtonReturn { openSettings() }
         }
     }
 
@@ -129,29 +132,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             refresh()
         } catch {
             restoreError = "Couldn’t restore limit. Select Restore to retry."
-            let alert = NSAlert()
-            alert.messageText = "Couldn’t Restore Charge Limit"
-            alert.informativeText = "Your original limit is saved. Try Restore again or set it in Battery Settings."
-            alert.addButton(withTitle: "Battery Settings…")
-            alert.addButton(withTitle: "OK")
-            if alert.runModal() == .alertFirstButtonReturn { openSettings() }
+            if showAlert("Couldn’t Restore Charge Limit", "Your original limit is saved. Try Restore again or set it in Battery Settings.", buttons: ["Battery Settings…", "OK"]) == .alertFirstButtonReturn { openSettings() }
         }
     }
 
     @objc private func openSettings() {
         guard let url = URL(string: "x-apple.systempreferences:com.apple.Battery-Settings.extension") else { return }
         if !NSWorkspace.shared.open(url) {
-            let alert = NSAlert()
-            alert.messageText = "Open Battery Settings"
-            alert.informativeText = "Open System Settings, then choose Battery."
-            alert.runModal()
+            showAlert("Open Battery Settings", "Open System Settings, then choose Battery.", buttons: ["OK"])
         }
     }
 
+    @discardableResult
+    private func showAlert(_ title: String, _ text: String, buttons: [String]) -> NSApplication.ModalResponse {
+        // A menu-bar app is not active by default, so its alerts would open without keyboard focus.
+        NSApp.activate(ignoringOtherApps: true)
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = text
+        for button in buttons { alert.addButton(withTitle: button) }
+        return alert.runModal()
+    }
+
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard SmartCharge.shared.savedLimit != nil else { return .terminateNow }
-        restoreChargeLimit()
-        return SmartCharge.shared.savedLimit == nil ? .terminateNow : .terminateCancel
+        guard let saved = SmartCharge.shared.savedLimit else { return .terminateNow }
+        do {
+            try SmartCharge.shared.restoreLimit()
+            return .terminateNow
+        } catch {
+            // Never trap the user: a macOS update could make every restore fail. The saved limit survives quitting.
+            let choice = showAlert("Couldn’t Restore Charge Limit", "Your \(saved)% limit is saved, and Watt’s Inside will try again when you reopen it. You can also set it in Battery Settings.", buttons: ["Quit Anyway", "Cancel"])
+            return choice == .alertFirstButtonReturn ? .terminateNow : .terminateCancel
+        }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
