@@ -4,10 +4,10 @@ The primary interaction is a native NSMenu anchored to our status item. Quit is 
 
 ## What people need
 
-1. Check charge without clicking: number inside the battery; bolt for charging; connected/held details in the menu.
+1. Check charge without clicking: number inside the battery; fill that drops with the charge; bolt for charging; connected/held details in the menu.
 2. Understand why charging stopped: distinguish explicit macOS hold/limit state from generic Not Charging. Never infer optimized charging from the percentage alone.
 3. Leave with a full battery: offer Charge to Full Now only when the system reports that the action is meaningful and allowed. Revalidate at activation, let macOS own the temporary override, show failures.
-4. Extend battery life: show Low Power Mode state and take the user to the actual system control. Do not add a password prompt or administrator helper for a toggle.
+4. Extend battery life: show Low Power Mode when it is on, and offer Battery Settings for the actual system control. Do not add a password prompt or administrator helper for a toggle.
 5. Diagnose a problem: report the system's basic health category and provide Battery Settings. Do not fabricate a significant-energy app list from CPU usage.
 
 ## State precedence
@@ -51,3 +51,15 @@ Reduce the body to 11 points high and rounded digits to 10-point bold; scale the
 The information block uses native static text with `labelColor`, preserving readable contrast without implying that status text is an action. Menu actions keep AppKit’s native selection and keyboard behavior. Slow Charger comes from the same system notification state as Control Center and appears only on external power; it does not replace charge-limit or hold information. No wattage heuristic or polling was added. See [live verification](docs/slow-charger-and-menu.md).
 
 Keep the approved 1.1.8 icon geometry and optical spacing. Measured live status-item widths, including macOS padding, are 59 pt for ours and 71 pt for Apple’s battery plus percentage at 99% charging (16.9% less space).
+
+### Battery level and menu cleanup (1.3.0)
+
+The icon body now fills from the left in proportion to the charge, as on iPhone. The empty part and the terminal draw at 50% strength, which keeps the cut-out digits readable; the terminal is solid only at 100%. Unknown charge draws no fill. Digits stay one color across the fill edge: a two-tone version was harder to read near 50%. The approved 1.1.8 body size, digits, and spacing are unchanged.
+
+The menu updates while open, but only when something visible changed, because a rebuild drops the highlight. Restore failures are readable text with a warning symbol, not a dimmed item. Low Power Mode appears only when on; its old item opened the same page as Battery Settings. On battery, the menu no longer repeats the power source. Information text aligns with the menu’s separators at 14 points. Charge to Full Now and Restore get icons on macOS 26, where the system adds them to Settings and Quit.
+
+### Color, health, and login (1.3.0)
+
+As on iPhone, the fill is yellow in Low Power Mode, green while charging, and red at 20% or less, in that order. Colored states draw black digits, which read on every tint in light and dark menu bars; other states stay a monochrome template. The menu states the same information in words, so color is never the only signal.
+
+Maximum capacity and cycle count come from `system_profiler`, read at launch and when the menu opens. Raw IOKit capacity gave 90% on a Mac where System Settings shows 93%. Launch at Login uses `SMAppService` with the standard menu checkmark, so there is no helper or settings window.

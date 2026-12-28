@@ -20,16 +20,16 @@ var paused = description(80)
 paused[kIOPSIsChargingKey] = false
 assert(Battery(description: paused)?.summary == "80% — Not Charging")
 
-let values: [Int?] = [0, 9, 85, 100, nil]
-let preview = NSImage(size: NSSize(width: 300, height: 140))
+let values: [Int?] = [0, 9, 42, 85, 100, nil]
+let preview = NSImage(size: NSSize(width: 360, height: 140))
 preview.lockFocus()
 NSColor.darkGray.setFill()
-NSRect(x: 0, y: 0, width: 300, height: 140).fill()
+NSRect(x: 0, y: 0, width: 360, height: 140).fill()
 for (index, value) in values.enumerated() {
     for mode in 0...1 {
         let charging = mode == 1
         let icon = batteryIcon(percent: value, charging: charging)
-        assert(icon.isTemplate && icon.size.width <= 50)
+        assert(icon.isTemplate == (batteryTint(percent: value, charging: charging, lowPower: false) == nil) && icon.size.width <= 50)
         guard let tiff = icon.tiffRepresentation, let bitmap = NSBitmapImageRep(data: tiff) else { fatalError("Icon failed to render") }
         assert(bitmap.pixelsWide > 0)
         icon.draw(at: NSPoint(x: 10 + index * 58, y: 100 - mode * 40), from: .zero, operation: .sourceOver, fraction: 1)
@@ -54,6 +54,26 @@ var unplugged = description(15)
 unplugged[kIOPSIsChargingKey] = false
 unplugged[kIOPSPowerSourceStateKey] = kIOPSBatteryPowerValue
 assert(Battery(description: unplugged)?.status == "Low Battery")
+assert(Battery(description: unplugged)!.detailLines(smart: nil) == ["Power Source: Battery", "Low Battery"])
+unplugged[kIOPSCurrentCapacityKey] = 72
+assert(Battery(description: unplugged)!.detailLines(smart: nil) == ["Power Source: Battery"])
+unplugged[kIOPSTimeToEmptyKey] = -1 // macOS is still estimating.
+assert(Battery(description: unplugged)!.detailLines(smart: nil) == ["Power Source: Battery"])
+unplugged[kIOPSTimeToEmptyKey] = 659
+assert(Battery(description: unplugged)!.detailLines(smart: nil).last!.hasSuffix("Remaining"))
+var timedCharge = description(50)
+timedCharge[kIOPSTimeToFullChargeKey] = 83
+timedCharge[kIOPSTimeToEmptyKey] = 659
+assert(Battery(description: timedCharge)!.detailLines(smart: nil).last!.hasSuffix("Until Full"))
+let healthReport = #"{"SPPowerDataType":[{"_name":"spbattery_information","sppower_battery_health_info":{"sppower_battery_cycle_count":210,"sppower_battery_health_maximum_capacity":"93%"}},{"_name":"sppower_information"}]}"#
+assert(capacityLine(report: Data(healthReport.utf8)) == "Maximum Capacity: 93% · 210 Cycles")
+assert(capacityLine(report: Data("{}".utf8)) == nil && capacityLine(report: Data()) == nil)
+assert(batteryTint(percent: 50, charging: false, lowPower: false) == nil)
+assert(batteryTint(percent: 21, charging: false, lowPower: false) == nil)
+assert(batteryTint(percent: 20, charging: false, lowPower: false) == .systemRed)
+assert(batteryTint(percent: 20, charging: true, lowPower: false) == .systemGreen)
+assert(batteryTint(percent: 10, charging: true, lowPower: true) == .systemYellow)
+assert(batteryTint(percent: nil, charging: false, lowPower: true) == nil)
 let hold = SmartCharge.State(optimizedChargingEngaged: true, chargeLimitEnabled: false, chargeLimit: 100, overrideAllowed: true)
 let limit = SmartCharge.State(optimizedChargingEngaged: false, chargeLimitEnabled: true, chargeLimit: 80, overrideAllowed: true)
 assert(Battery(description: paused)!.detailLines(smart: hold).contains("Charging On Hold"))
@@ -160,6 +180,17 @@ fake.enabled = 1
 fake.limit = 80
 try service.restoreIfFinished(battery: Battery(description: unplugged))
 assert(fake.limit == 95 && service.savedLimit == nil)
+// A limit chosen in System Settings during the override wins over the saved one.
+for newLimit: UInt8 in [90, 100] {
+    try service.chargeToFullNow()
+    fake.enabled = newLimit == 100 ? 0 : 1
+    fake.limit = newLimit
+    let callsBefore = fake.calls.count
+    try service.restoreIfFinished(battery: Battery(description: unplugged))
+    assert(service.savedLimit == nil && fake.limit == newLimit && fake.calls.count == callsBefore)
+    fake.enabled = 1
+    fake.limit = 95
+}
 // A failed mutation must not discard recovery after a partial policy change.
 fake.rejectAfterMutation = true
 assert((try? service.chargeToFullNow()) == nil)
@@ -201,6 +232,27 @@ for percent in 0...100 {
     }
 }
 print("Slow-charger presentation and compact width checks passed.")
+
+// Where the solid fill ends, as a share of the body width, sampled below the digits and bolt.
+@MainActor func fillLevel(_ percent: Int?, charging: Bool) -> Double {
+    let icon = batteryIcon(percent: percent, charging: charging)
+    let scale = 8
+    let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(icon.size.width) * scale, pixelsHigh: 18 * scale, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
+    icon.draw(in: NSRect(x: 0, y: 0, width: bitmap.pixelsWide, height: bitmap.pixelsHigh))
+    NSGraphicsContext.restoreGraphicsState()
+    let row = Int((18 - 4.4) * Double(scale))
+    guard let edge = (0..<bitmap.pixelsWide).last(where: { bitmap.colorAt(x: $0, y: row)!.alphaComponent > 0.9 }) else { return 0 }
+    return (Double(edge + 1) / Double(scale) - 2) / (icon.size.width - 5)
+}
+for charging in [false, true] {
+    for percent in [0, 10, 25, 42, 50, 75, 90, 100] {
+        assert(abs(fillLevel(percent, charging: charging) - Double(percent) / 100) < 0.06, "\(percent)% drew \(fillLevel(percent, charging: charging))")
+    }
+    assert(fillLevel(nil, charging: charging) == 0)
+}
+print("Battery fill level checks passed.")
 
 let notificationName = "io.github.jcb79107.watts-inside.tests.\(UUID().uuidString)"
 var testToken: Int32 = 0

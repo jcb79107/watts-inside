@@ -1,5 +1,6 @@
 import AppKit
 import IOKit.ps
+import ServiceManagement
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
@@ -7,6 +8,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var source: CFRunLoopSource?
     private let menu = NSMenu()
     private var restoreError: String?
+    private var menuIsOpen = false
+    private var shownContent: [String] = []
+    private var capacity: String?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -26,8 +30,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }, Unmanaged.passUnretained(self).toOpaque())?.takeRetainedValue()
         if let source { CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes) }
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(refresh), name: NSWorkspace.didWakeNotification, object: nil)
-        NotificationCenter.default.addObserver(self, selector: #selector(refresh), name: .NSProcessInfoPowerStateDidChange, object: nil)
+        // macOS can post this off the main thread, which would crash a direct call to refresh.
+        NotificationCenter.default.addObserver(forName: .NSProcessInfoPowerStateDidChange, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refresh() }
+        }
         refresh()
+        updateCapacity()
+    }
+
+    private func updateCapacity() {
+        Task {
+            guard let line = await readCapacityLine() else { return }
+            capacity = line
+            if menuIsOpen { updateMenu() }
+        }
     }
 
     @objc private func showMenu() {
@@ -52,12 +68,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         refresh()
-        menu.removeAllItems()
+        updateMenu()
+    }
+
+    func menuWillOpen(_ menu: NSMenu) {
+        menuIsOpen = true
+        updateCapacity()
+    }
+
+    func menuDidClose(_ menu: NSMenu) { menuIsOpen = false }
+
+    private func updateMenu() {
         let battery = Battery.read()
         let smart = SmartCharge.shared.state()
         let title = battery.map { "Battery   \($0.percent)%" } ?? "Battery Unavailable"
         var lines = [title] + (battery?.detailLines(smart: smart, slowCharger: readSlowCharger()) ?? [])
+        if battery != nil, let capacity { lines.append(capacity) }
+        if ProcessInfo.processInfo.isLowPowerModeEnabled { lines.append("Low Power Mode: On") }
         if source == nil { lines.append("Live updates unavailable; reopen to refresh") }
+        let saved = SmartCharge.shared.savedLimit
+        if saved != nil, let restoreError { lines.append("⚠︎ " + restoreError) }
+        let action = saved.map { "Restore \($0)% Charge Limit" } ?? (battery?.canChargeToFull(smart) == true ? "Charge to Full Now" : nil)
+        // Rebuilding an open menu drops its highlight, so skip updates that change nothing visible.
+        let content = lines + [action ?? ""]
+        if menuIsOpen, content == shownContent { return }
+        shownContent = content
+        menu.removeAllItems()
         // Disabled NSMenuItem titles are dimmed even with an explicit text color.
         let labels = lines.enumerated().map { index, text in
             let label = NSTextField(labelWithString: text)
@@ -66,10 +102,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             label.sizeToFit()
             return label
         }
-        let width = max(232, (labels.map { $0.frame.width }.max() ?? 0) + 32)
+        let width = max(232, (labels.map { $0.frame.width }.max() ?? 0) + 28)
         let info = NSView(frame: NSRect(x: 0, y: 0, width: width, height: CGFloat(labels.count) * 24 + 8))
         for (index, label) in labels.enumerated() {
-            label.frame.origin = NSPoint(x: 16, y: info.frame.height - CGFloat(index + 1) * 24)
+            label.frame.origin = NSPoint(x: 14, y: info.frame.height - CGFloat(index + 1) * 24)
             info.addSubview(label)
         }
         let heading = NSMenuItem()
@@ -78,21 +114,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         heading.setAccessibilityLabel(lines.joined(separator: ", "))
         menu.addItem(heading)
         menu.addItem(.separator())
-        if let saved = SmartCharge.shared.savedLimit {
-            let restore = menu.addItem(withTitle: "Restore \(saved)% Charge Limit", action: #selector(restoreChargeLimit), keyEquivalent: "")
-            restore.target = self
-            if let restoreError { menu.addItem(withTitle: restoreError, action: nil, keyEquivalent: "") }
-            menu.addItem(.separator())
-        } else if battery?.canChargeToFull(smart) == true {
-            let charge = menu.addItem(withTitle: "Charge to Full Now", action: #selector(chargeToFull), keyEquivalent: "")
+        if let action {
+            let charge = menu.addItem(withTitle: action, action: saved == nil ? #selector(chargeToFull) : #selector(restoreChargeLimit), keyEquivalent: "")
             charge.target = self
+            // macOS 26 adds icons to the Settings and Quit items itself; earlier versions show none.
+            if #available(macOS 26, *) {
+                charge.image = NSImage(systemSymbolName: saved == nil ? "bolt" : "arrow.uturn.backward", accessibilityDescription: nil)
+            }
             menu.addItem(.separator())
         }
-        let energy = menu.addItem(withTitle: "Low Power Mode: " + (ProcessInfo.processInfo.isLowPowerModeEnabled ? "On…" : "Off…"), action: #selector(openSettings), keyEquivalent: "")
-        energy.target = self
-        energy.toolTip = "Change energy mode in Battery Settings."
         let settings = menu.addItem(withTitle: "Battery Settings…", action: #selector(openSettings), keyEquivalent: "")
         settings.target = self
+        let login = menu.addItem(withTitle: "Launch at Login", action: #selector(toggleLaunchAtLogin), keyEquivalent: "")
+        login.target = self
+        login.state = SMAppService.mainApp.status == .enabled ? .on : .off
         menu.addItem(.separator())
         addQuitItem(to: menu)
     }
@@ -104,7 +139,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             restoreError = nil
         } catch { restoreError = "Couldn’t restore limit. Select Restore to retry." }
         let summary = battery?.summary ?? "Battery unavailable"
-        let icon = batteryIcon(percent: battery?.percent, charging: battery?.charging ?? false)
+        let icon = batteryIcon(percent: battery?.percent, charging: battery?.charging ?? false, lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled)
         // The image includes a two-point leading inset for optical balance beside system icons.
         item?.length = icon.size.width + 10
         item?.button?.imageScaling = .scaleNone
@@ -113,6 +148,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         item?.button?.toolTip = summary
         item?.button?.setAccessibilityLabel("Battery: \(summary)")
         item?.button?.setAccessibilityHelp("Open battery menu.")
+        if menuIsOpen { updateMenu() }
     }
 
     @objc private func chargeToFull() {
@@ -136,6 +172,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
+    @objc private func toggleLaunchAtLogin() {
+        let service = SMAppService.mainApp
+        do {
+            if service.status == .enabled { try service.unregister() } else { try service.register() }
+        } catch {
+            // Registering an app that was turned off in System Settings throws; the status check below handles it.
+            if service.status != .requiresApproval {
+                showAlert("Couldn’t Change Launch at Login", error.localizedDescription, buttons: ["OK"])
+            }
+        }
+        if service.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
+    }
+
     @objc private func openSettings() {
         guard let url = URL(string: "x-apple.systempreferences:com.apple.Battery-Settings.extension") else { return }
         if !NSWorkspace.shared.open(url) {
@@ -155,6 +204,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        // Drops the saved limit first if a newer one was chosen in System Settings.
+        try? SmartCharge.shared.restoreIfFinished(battery: Battery.read())
         guard let saved = SmartCharge.shared.savedLimit else { return .terminateNow }
         do {
             try SmartCharge.shared.restoreLimit()
@@ -169,7 +220,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         if let source { CFRunLoopSourceInvalidate(source) }
         NSWorkspace.shared.notificationCenter.removeObserver(self)
-        NotificationCenter.default.removeObserver(self)
     }
 }
 
